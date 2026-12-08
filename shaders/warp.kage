@@ -1,0 +1,111 @@
+//kage:unit pixels
+
+package main
+
+var Progress float
+var Resolution vec2
+var CellSize vec2
+var Background vec4
+
+// Edge is the color of the faint halo round the star streaks, whose cores
+// are white; unset, it is a cold white.
+var Edge vec4
+
+func hash(x float) float {
+	return fract(sin(x*78.233) * 43758.5453)
+}
+
+// picture reads input i, 0 for the workspace and 1 for the screen it takes
+// over, at q, a position in pixels that base turns into one in the input.
+// Past the edges it is empty space.
+func picture(i int, q, base vec2) vec4 {
+	if q.x < 0 || q.y < 0 || q.x >= Resolution.x || q.y >= Resolution.y {
+		return vec4(0, 0, 0, Background.a)
+	}
+	q += base
+	if i == 0 {
+		return imageSrc0At(q)
+	}
+	return imageSrc1At(q)
+}
+
+// rushed reads input i as seen at speed: scaled about the centre by zoom
+// and smeared along the rays out of it by smear.
+func rushed(i int, p, centre, base vec2, zoom, smear float) vec4 {
+	d := (p - centre) / zoom
+	acc := vec4(0)
+	for k := 0; k < 12; k++ {
+		acc += picture(i, centre+d*(1-smear*float(k)/11), base)
+	}
+	return acc / 12
+}
+
+// streaks draws the stars flying past: in each of bins slices of the circle
+// round the centre, a star flies outwards, stretched into a streak by speed,
+// travel being how far the view has come. x is the streaks' white cores and
+// y their halos.
+func streaks(d vec2, maxR, bins, seed, speed, travel, width float) vec2 {
+	r := length(d) / maxR
+	fb := (atan2(d.y, d.x)/(2*3.14159265) + 0.5) * bins
+	bin := floor(fb)
+	exists := step(0.45, hash(bin+seed*13.1))
+	at := bin + 0.2 + 0.6*hash(bin*1.7+seed)
+	perp := abs(fb-at) / bins * 2 * 3.14159265 * length(d)
+	z := fract(hash(bin*3.3+seed*7.7) + travel*(0.5+0.5*hash(bin*5.1+seed)))
+	head := 0.03 + 1.5*z*z
+	tail := head - speed*(0.04+0.6*head) - 0.004
+	along := (head - r) / (head - tail)
+	line := smoothstep(-0.15, 0, along) * (1 - smoothstep(0, 1, along))
+	shown := exists * line * smoothstep(0.02, 0.2, r) * (0.4 + 0.6*hash(bin*9.7+seed))
+	core := exp(-perp * perp / (width * width))
+	halo := exp(-perp * perp / (16 * width * width))
+	return vec2(core, halo) * shown
+}
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+	p := dstPos.xy - imageDstOrigin()
+	base := srcPos - p
+	centre := Resolution / 2
+	d := p - centre
+	maxR := length(centre)
+	halo := Edge.rgb
+	if Edge.a == 0 {
+		halo = vec3(0.85, 0.9, 1)
+	}
+
+	// The screen taken over falls away into black space, where the stars
+	// stretch into streaks as the view speeds into the jump. On the far
+	// side the streaks shrink back into stars as the workspace comes up out
+	// of the dark, settled by 90% of the run so the hand-off does not jump.
+	// speed is how fast the view travels, travel how far it has come, and
+	// stars how many of them show.
+	var c vec4
+	speed := 0.0
+	travel := 0.0
+	stars := 0.0
+	if Progress < 0.5 {
+		a := smoothstep(0.1, 0.5, Progress)
+		speed = a * a
+		travel = 0.05*Progress + 2*a*a*a
+		stars = smoothstep(0.02, 0.15, Progress)
+		c = rushed(1, p, centre, base, 1+0.8*speed, 0.45*speed)
+		c.rgb *= 1 - smoothstep(0.02, 0.2, Progress)
+	} else {
+		b := 1 - smoothstep(0.5, 0.9, Progress)
+		speed = b * b
+		travel = 0.05*Progress + 4 - 2*b*b*b
+		stars = 1 - smoothstep(0.72, 0.9, Progress)
+		c = rushed(0, p, centre, base, 1/(1+2*speed), 0.45*speed)
+		c.rgb *= smoothstep(0.55, 0.8, Progress)
+	}
+
+	w := CellSize.x * (0.05 + 0.04*speed)
+	s := streaks(d, maxR, 90, 1, speed, travel, w) +
+		0.75*streaks(d, maxR, 157, 2, speed, travel, w*0.8) +
+		0.5*streaks(d, maxR, 263, 3, speed, travel, w*0.65)
+	c.rgb += (vec3(s.x) + halo*s.y*0.25) * stars
+
+	f := (Progress - 0.5) / 0.018
+	c.rgb += vec3(exp(-f*f*f*f) * 0.9)
+	return vec4(min(c.rgb, vec3(c.a)), c.a)
+}

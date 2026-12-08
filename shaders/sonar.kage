@@ -1,0 +1,84 @@
+//kage:unit pixels
+
+package main
+
+var Frame float
+var Resolution vec2
+var CellSize vec2
+var Foreground vec4
+
+// Edge is the color of the light on the ripples and of the drip; unset, it
+// is the theme's foreground, as is the glow of shockwave.kage, which this
+// hands over to.
+var Edge vec4
+
+// at reads the screen at pos, clamped to its edges so that the refraction
+// never reads past them.
+func at(pos vec2) vec4 {
+	return imageSrc0At(clamp(pos, imageSrc0Origin(), imageSrc0Origin()+imageSrc0Size()-1))
+}
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+	p := dstPos.xy - imageDstOrigin()
+	d := p - Resolution/2
+	dist := length(d)
+	dir := d / max(dist, 1)
+	pi := 3.14159265
+
+	// Seconds since the load started: Rune plays loading animations at 30
+	// frames a second, and holds the last frame once duration has passed,
+	// so a duration as long as the longest load keeps the pond moving.
+	t := Frame / 30
+	// A drop falls every period seconds from first, and its ripple spreads
+	// for life seconds, so that up to three spread at once.
+	first := 0.15
+	period := 1.4
+	life := 3.6
+
+	lambda := max(CellSize.y*1.6, 12)
+	k := 2 * pi / lambda
+	speed := 0.85 * length(Resolution/2) / life
+
+	// slope is the surface's tilt along dir, about 1 at the crest of a
+	// fresh ripple; drip how bright the point the drops fall on is.
+	slope := 0.0
+	drip := 0.0
+	n0 := floor((t - first) / period)
+	for i := 0; i < 3; i++ {
+		n := n0 - float(i)
+		a := t - first - n*period
+		if n >= 0 && a < life {
+			x := dist - speed*a
+			w := lambda * (0.6 + 0.7*a/life)
+			env := exp(-x * x / (w * w))
+			amp := smoothstep(0, 0.15, a) * exp(-2.2*a/life) * (1 - smoothstep(0.6*life, life, a))
+			slope += amp * env * (-2*x/(w*w*k)*cos(k*x) - sin(k*x))
+			drip += exp(-a * 7)
+		}
+	}
+	// The next drop gathers just before it falls.
+	next := t - first - (n0+1)*period
+	drip += 0.5 * exp(-next*next/0.012)
+
+	// The screen settles into a still, dim pond, grayed as when Rune loads
+	// without a shader, so that it reads as busy.
+	settle := smoothstep(0, 0.8, t)
+
+	off := dir * slope * CellSize.y * 0.3
+	c := at(srcPos + off)
+	c.r = at(srcPos + off*1.25).r
+	c.b = at(srcPos + off*0.75).b
+	gray := dot(c.rgb, vec3(0.299, 0.587, 0.114))
+	c.rgb = mix(c.rgb, vec3(gray), 0.4*settle) * (1 - 0.22*settle)
+
+	glow := Edge
+	if glow.a == 0 {
+		glow = Foreground
+	}
+	// Light from the top left glints on the faces of the ripples that turn
+	// towards it, and the whole ring catches a little of it.
+	lit := slope * dot(dir, normalize(vec2(-0.5, -0.85)))
+	glint := 0.4*pow(max(lit, 0), 1.5) + 0.06*abs(slope)
+	core := exp(-dist * dist / (CellSize.y * CellSize.y * 1.4))
+	return c + glow*(glint+core*(0.12+0.4*drip))*settle
+}

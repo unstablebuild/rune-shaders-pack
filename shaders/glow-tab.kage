@@ -1,0 +1,129 @@
+//kage:unit pixels
+
+// A glow round a working tab: light as even as the tab's face, from its
+// edges outward, that fades out quickly and breathes once a loop. For
+// content and workspace tabs alike.
+
+package main
+
+var Progress float
+var Resolution vec2
+var CellSize vec2
+var Tab vec4
+
+// Strength is how bright the glow is; unset, 1.
+var Strength float
+
+// Tint colors the glow; unset, it takes the color of the tab's face.
+var Tint vec4
+
+// Reach is how far the light reaches past the tab's face, in rows;
+// unset, 0.5. It reaches as far to the sides as above and below.
+var Reach float
+
+// Radius is how round the corners of the tab's face are, in rows; unset,
+// 0.3.
+var Radius float
+
+const pi = 3.14159265
+
+func luma(c vec4) float {
+	return dot(c.rgb, vec3(0.299, 0.587, 0.114))
+}
+
+func at(p vec2) vec4 {
+	return imageSrc0At(imageSrc0Origin() + p)
+}
+
+// lit reports whether the tab's face shows at p: whatever is brighter
+// than bar, the luma of the bar behind it.
+func lit(p vec2, bar float) bool {
+	return luma(at(p)) > bar+0.02
+}
+
+// edge returns where the tab's face ends on the way from from, which it
+// covers, to to: to itself when the face covers it too.
+func edge(from, to vec2, bar float) vec2 {
+	if lit(to, bar) {
+		return to
+	}
+	a, b := from, to
+	for i := 0; i < 10; i++ {
+		m := (a + b) / 2
+		if lit(m, bar) {
+			a = m
+		} else {
+			b = m
+		}
+	}
+	return (a + b) / 2
+}
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+	p := dstPos.xy - imageDstOrigin()
+	base := imageSrc0At(srcPos)
+
+	// The bar shows at the top corners of what the shader plays over,
+	// past the tab. The darker is taken, in case the other is a tab next
+	// to it.
+	bar := min(luma(at(vec2(0.5, 0.5))), luma(at(vec2(Resolution.x-0.5, 0.5))))
+
+	// The tab's face is the box round the middle of the tab where it is
+	// brighter than the bar: its shadow is darker, and its label is on
+	// it.
+	c := (Tab.xy + Tab.zw) / 2
+	left := edge(c, vec2(Tab.x+0.5, c.y), bar).x
+	right := edge(c, vec2(Tab.z-0.5, c.y), bar).x
+	top := edge(c, vec2(c.x, Tab.y+0.5), bar).y
+	bottom := edge(c, vec2(c.x, Tab.w-0.5), bar).y
+	half := vec2(right-left, bottom-top) / 2
+	mid := vec2(left+right, top+bottom) / 2
+
+	// How far p is past the face, rounded at its corners: less than 0
+	// over it.
+	radius := Radius
+	if radius == 0 {
+		radius = 0.3
+	}
+	r := min(CellSize.y*radius, min(half.x, half.y))
+	q := abs(p-mid) - (half - r)
+	d := length(max(q, 0)) + min(max(q.x, q.y), 0) - r
+
+	// The light is as bright all along the face's edges, and fades out
+	// fast past them.
+	reach := Reach
+	if reach == 0 {
+		reach = 0.5
+	}
+	halo := pow(clamp(1-max(d, 0)/(CellSize.y*reach), 0, 1), 2)
+
+	// The color of the face is the darker of two points on it near its
+	// edges, where the label does not reach.
+	face := at(vec2(left+3, mid.y))
+	if other := at(vec2(mid.x, top+3)); luma(other) < luma(face) {
+		face = other
+	}
+	if Tint.a > 0 {
+		face = Tint
+	}
+
+	// The halo shows over the bar and the tab's shadow, and fades into
+	// the antialiased edge of the face, which the light only brightens a
+	// little, as evenly as the halo round it.
+	over := 1 - clamp((luma(base)-bar)/max(luma(face)-bar, 0.01), 0, 1)
+
+	// Whatever light is left is gone by the edges of what the shader
+	// plays over, where the bar ends or the share of the working tab next
+	// to it starts, so that no edge cuts it.
+	border := min(p, Resolution-p) / (CellSize.y * 0.1)
+	fade := smoothstep(0, 1, border.x) * smoothstep(0, 1, border.y)
+
+	strength := Strength
+	if strength == 0 {
+		strength = 1
+	}
+	breath := 0.85 + 0.15*cos(2*pi*Progress)
+	light := face.rgb * strength * breath * fade * (0.9*halo*over + 0.12*(1-over))
+	out := min(base.rgb+light, 1)
+	return vec4(out, max(base.a, max(out.r, max(out.g, out.b))))
+}

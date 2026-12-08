@@ -1,0 +1,98 @@
+# Each animation below plays one shader of the pack. Under it, every shader of
+# the pack made for that animation is listed, commented out, with all the
+# settings it takes. To switch, replace the settings that are not commented out
+# with those of another shader, here or in your own config, and restart Rune.
+# Settings under "uniforms" that you leave out take the value their comment
+# gives as unset.
+animations:
+  # Plays over the screen while a workspace loads.
+  loading_workspace:
+    shader: $RUNE_DATADIR/lib/$RUNE_PKG_ID/shaders/sonar.kage
+    duration: 30s
+
+    # Sonar: drops fall at the center of the screen and send ripples across
+    # it, bending the text, until the workspace has loaded. It stops moving
+    # once "duration" has passed, and Rune shows a load for 30s at most, so
+    # keep it at 30s for the ripples to last. Made to hand over to shockwave.
+    #
+    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/sonar.kage
+    # duration: 30s
+    # uniforms:
+    #   # The color of the light on the ripples and of the drops. Unset, your
+    #   # theme's foreground.
+    #   Edge: "#7aa2f7"
+
+  # Reveals the workspace once it has opened.
+  open_workspace:
+    shader: $RUNE_DATADIR/lib/$RUNE_PKG_ID/shaders/warp.kage
+    duration: 1200ms
+
+    # Warp: the screen jumps to lightspeed and drops out at the workspace.
+    #
+    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/warp.kage
+    # duration: 1200ms
+    # uniforms:
+    #   # The color of the faint halo round the star streaks, whose cores stay
+    #   # white. Unset, a cold white.
+    #   Edge: "#c8d8ff"
+
+    # Shockwave: a ring bursts from the center and leaves the workspace behind
+    # it.
+    #
+    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/shockwave.kage
+    # duration: 1200ms
+    # uniforms:
+    #   # The color of the glow on the wavefront. Unset, your theme's
+    #   # foreground.
+    #   Edge: "#7aa2f7"
+
+    # Curl: the screen peels off like a page to show the workspace.
+    #
+    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/curl.kage
+    # duration: 1100ms
+    # uniforms:
+    #   # The color of the back of the page. Unset, your theme's background
+    #   # lightened towards its foreground.
+    #   Paper: "#e8e4d8"
+
+    # CRT: the screen switches off like an old tube, and the workspace
+    # switches on.
+    #
+    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/crt.kage
+    # duration: 900ms
+    # uniforms:
+    #   # The color of the beam as the tube switches off and on. Unset, a cold
+    #   # white.
+    #   Edge: "#c8d8ff"
+
+  # Plays over the tab of a program at work, such as a terminal running a
+  # command, a loop at a time.
+  active_content_tab:
+    shader: $RUNE_DATADIR/lib/$RUNE_PKG_ID/shaders/glow-tab.kage
+    loop: 2400ms
+
+    # Glow: the tab's face lights up evenly and the light spills past its
+    # edges as a halo, as far on every side, that fades out quickly. It
+    # breathes once a loop.
+    #
+    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/glow-tab.kage
+    # loop: 2400ms
+    # # How many cells of room the glow has past each side of the tab. Keep it
+    # # at least as large as Reach.
+    # outset: 1
+    # uniforms:
+    #   # The color of the glow, such as purple or "#7c5cff". Unset, the color
+    #   # of the tab's face, so a working tab out of focus glows faintly.
+    #   Tint: purple
+    #   # How bright the glow is.
+    #   Strength: 1
+    #   # How far the halo reaches past the tab's face, in rows.
+    #   Reach: 0.5
+    #   # How round the corners of the tab's face are, in rows.
+    #   Radius: 0.3
+
+  # Plays over the tab of a workspace with a program at work, a loop at a
+  # time. It takes the same shaders and settings as active_content_tab.
+  active_workspace_tab:
+    shader: $RUNE_DATADIR/lib/$RUNE_PKG_ID/shaders/glow-tab.kage
+    loop: 2400ms

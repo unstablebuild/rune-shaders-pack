@@ -1,0 +1,88 @@
+//kage:unit pixels
+
+package main
+
+var Progress float
+var Resolution vec2
+var CellSize vec2
+var Background vec4
+
+// Edge is the color of the beam as the tube switches off and on; unset,
+// it is a cold white.
+var Edge vec4
+
+// picture reads input i, 0 for the workspace and 1 for the screen it
+// takes over, at q, a position in pixels, which base turns into one in the
+// input, clamped to its edges.
+func picture(i int, q, base vec2) vec4 {
+	q = clamp(q, vec2(0), Resolution-1) + base
+	if i == 0 {
+		return imageSrc0At(q)
+	}
+	return imageSrc1At(q)
+}
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+	p := dstPos.xy - imageDstOrigin()
+	base := srcPos - p
+	centre := Resolution / 2
+	beam := Edge
+	if beam.a == 0 {
+		beam = vec4(0.85, 0.93, 1, 1)
+	}
+
+	// The screen taken over switches off in the first half, squeezed to a
+	// line and then a dot, and the workspace switches on in the second, from
+	// a dot to a line to the whole screen. sx and sy are the part of the
+	// screen the picture fills, white how far it burns towards the beam,
+	// lit how bright the tube is, and warm how much of the scanlines,
+	// curvature and fringes of a cold tube show.
+	i := 1
+	sx := 1.0
+	sy := 1.0
+	white := 0.0
+	lit := 1.0
+	warm := 0.0
+	if Progress < 0.5 {
+		squash := smoothstep(0, 0.24, Progress)
+		sy = 1 - squash*squash
+		sx = 1 - smoothstep(0.22, 0.36, Progress)
+		white = smoothstep(0.14, 0.3, Progress)
+		lit = 1 - smoothstep(0.36, 0.47, Progress)
+		warm = smoothstep(0, 0.1, Progress)
+	} else {
+		i = 0
+		sx = smoothstep(0.52, 0.62, Progress)
+		grow := smoothstep(0.6, 0.8, Progress)
+		sy = 1 - (1-grow)*(1-grow)*(1-grow)
+		white = 1 - smoothstep(0.58, 0.7, Progress)
+		lit = smoothstep(0.5, 0.54, Progress)
+		warm = 1 - smoothstep(0.78, 0.96, Progress)
+	}
+
+	// A cold tube bulges the picture.
+	cc := (p - centre) / centre
+	cc *= 1 + 0.07*warm*dot(cc, cc)
+	half := vec2(max(sx, 1.5/centre.x), max(sy, 1/centre.y))
+	q := centre + cc/half*centre
+	inRect := abs(cc.x) <= half.x && abs(cc.y) <= half.y
+
+	out := vec4(0, 0, 0, Background.a)
+	if inRect {
+		fringe := vec2(warm*CellSize.x*0.12, 0)
+		img := picture(i, q, base)
+		img.r = picture(i, q+fringe, base).r
+		img.b = picture(i, q-fringe, base).b
+		img = mix(img, beam, white*white*white) * (1 + 0.5*white)
+		period := max(3, CellSize.y/5)
+		img.rgb *= 1 - warm*0.35*(0.5+0.5*cos(p.y*2*3.14159265/period))
+		roll := fract(Progress * 2.5)
+		band := (p.y/Resolution.y - roll) / 0.06
+		img += beam * exp(-band*band) * 0.1 * warm
+		out = mix(out, img, lit)
+	}
+
+	// The beam blooms round what is left of the picture.
+	edge := length(max(abs(cc)-half, vec2(0)) * centre)
+	return out + beam*exp(-edge/(CellSize.y*0.8))*white*lit*0.8
+}

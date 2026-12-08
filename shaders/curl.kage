@@ -1,0 +1,94 @@
+//kage:unit pixels
+
+package main
+
+var Progress float
+var Resolution vec2
+var CellSize vec2
+var Background vec4
+var Foreground vec4
+
+// Paper is the color of the back of the page; unset, it is the theme's
+// background lightened towards its foreground.
+var Paper vec4
+
+// outside returns how far q, a position in pixels, is off the screen, 0
+// on it.
+func outside(q vec2) float {
+	return length(max(max(-q, q-Resolution), vec2(0)))
+}
+
+// page reads the screen the workspace takes over at q, a position in pixels
+// on it, which base turns into one in the input. q may lie on the screen's
+// far edges, which are past the input's last pixels.
+func page(q, base vec2) vec4 {
+	return imageSrc1At(base + min(q, Resolution-0.5))
+}
+
+// shade lights c, a premultiplied color, by k, darker below 1. It keeps c's
+// alpha, so that a shadow on a translucent window darkens it rather than
+// lets what is behind it through.
+func shade(c vec4, k float) vec4 {
+	return vec4(min(c.rgb*k, vec3(c.a)), c.a)
+}
+
+func Fragment(dstPos vec4, srcPos vec2, color vec4) vec4 {
+	p := dstPos.xy - imageDstOrigin()
+	base := srcPos - p
+	pi := 3.14159265
+
+	// The page lifts from the bottom-right corner and rolls towards the
+	// top-left round a cylinder of radius r whose axis is at c along dir.
+	dir := normalize(vec2(-1, -0.55))
+	perp := vec2(-dir.y, dir.x)
+	corner := Resolution
+	s := dot(p-corner, dir)
+	v := dot(p-corner, perp)
+	span := dot(-Resolution, dir)
+	r := max(CellSize.y*2.5, span*0.07)
+	// The roll and its shadow have left the screen by 95% of the run, so
+	// the last frames show the workspace as it is.
+	c := smoothstep(0, 0.95, Progress) * (span + 3.5*r)
+
+	paper := Paper
+	if paper.a == 0 {
+		paper = mix(Background, Foreground, 0.14)
+	}
+
+	if s >= c {
+		// The part of the page already rolled over lies flat on top, back
+		// up, at the unrolled position u.
+		u := 2*c - pi*r - s
+		q := corner + u*dir + v*perp
+		if outside(q) == 0 {
+			return shade(mix(page(q, base), paper, 0.82), 0.94)
+		}
+		// The page still flat, under the shadow of the edge on top.
+		shadow := 0.0
+		if c > pi*r {
+			shadow = 0.45 * exp(-outside(q)/(r*0.35))
+		}
+		return shade(imageSrc1At(srcPos), 1-shadow)
+	}
+
+	if s >= c-r {
+		a := asin(clamp((c-s)/r, 0, 1))
+		// The top of the roll shows the back of the page, lit where it
+		// faces up.
+		q := corner + (c-r*(pi-a))*dir + v*perp
+		if outside(q) == 0 {
+			light := 0.62 + 0.38*cos(a) + 0.25*exp(-(a-0.5)*(a-0.5)/0.02)
+			return shade(mix(page(q, base), paper, 0.82), light)
+		}
+		// Under it, the inside of the roll, darker as it turns upright.
+		q = corner + (c-r*a)*dir + v*perp
+		if outside(q) == 0 {
+			return shade(page(q, base), 0.45+0.55*cos(a))
+		}
+	}
+
+	// The workspace, shaded by the roll where it has paper.
+	q := corner + (c-r*pi*0.5)*dir + v*perp
+	dist := max(c-r-s, 0) + outside(q)
+	return shade(imageSrc0At(srcPos), 1-0.55*exp(-dist/(r*0.4)))
+}
