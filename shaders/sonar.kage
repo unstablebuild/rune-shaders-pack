@@ -8,8 +8,8 @@ var CellSize vec2
 var Foreground vec4
 
 // Edge is the color of the light on the ripples and of the drip; unset, it
-// is the theme's foreground, as is the glow of shockwave.kage, which this
-// hands over to.
+// is the theme's foreground, as is the glow of the shockwave that the Rune
+// GUI reveals a workspace with by default, which this hands over to.
 var Edge vec4
 
 // at reads the screen at pos, clamped to its edges so that the refraction

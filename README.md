@@ -22,16 +22,17 @@ workspace has loaded, the reveal takes over from wherever it got to.
 The screen settles into a still, dim pond. Every second or so a drop falls at
 its center and sends a ripple across it, bending the text and splitting its
 colors as it passes, while light glints on the crests. When the workspace has
-loaded, the shockwave reveal bursts out from the same point as one last, big
-drop: the two share their glow and lens, so they play as one effect. Sonar
-hands over to the other reveals too.
+loaded, the shockwave that the Rune GUI reveals a workspace with by default
+bursts out from the same point as one last, big drop: the two share their glow
+and lens, so they play as one effect. Sonar hands over to the reveals below
+too.
 
 - Path: `$RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/sonar.kage`
 - Suggested duration: `30s`. The ripples stop once the duration has passed,
   and Rune shows a load for 30s at most.
 - Uniforms:
   - `Edge`, the color of the light on the ripples and of the drops. Unset,
-    your theme's foreground, as is the glow of shockwave.
+    your theme's foreground, as is the glow of Rune's shockwave.
 
 ## Reveal shaders
 
@@ -51,20 +52,6 @@ the workspace drops out of hyperspace as the streaks die away.
 - Uniforms:
   - `Edge`, the color of the faint halo round the streaks, whose cores stay
     white. Unset, a cold white.
-
-### Shockwave
-
-![A ring bursts from the center and leaves the workspace behind it](previews/shockwave.gif)
-
-A ring bursts from the center of the screen and races to its corners. Its
-front bends the text like a lens and splits its colors, and the workspace
-lies behind it.
-
-- Path: `$RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/shockwave.kage`
-- Suggested duration: `1200ms`
-- Uniforms:
-  - `Edge`, the color of the glow on the wavefront. Unset, your theme's
-    foreground.
 
 ### Curl
 
@@ -146,30 +133,25 @@ loading shader and `open_workspace` for a reveal, and `duration` to its
 suggested value, then restart Rune. `uniforms` sets the settings a shader
 takes, and those you leave out take the value their description gives as
 unset. Colors are names, such as `purple`, which follow your theme, or hex
-values, such as `"#7aa2f7"`. To pair sonar with shockwave, which it was made
-for, in a color of your own:
+values, such as `"#7aa2f7"`. To pair sonar with the shockwave that the Rune
+GUI plays by default, which it was made for, clear the `shader` of
+`open_workspace` that the install sets:
 
 ```yaml
 animations:
   loading_workspace:
     shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/sonar.kage
     duration: 30s
-    uniforms:
-      Edge: "#7aa2f7"
   open_workspace:
-    shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/shockwave.kage
+    shader: ""
     duration: 1200ms
-    uniforms:
-      Edge: "#7aa2f7"
 ```
 
 ```python
 config["animations"]["loading_workspace"]["shader"] = "$RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/sonar.kage"
 config["animations"]["loading_workspace"]["duration"] = "30s"
-config["animations"]["loading_workspace"]["uniforms"] = {"Edge": "#7aa2f7"}
-config["animations"]["open_workspace"]["shader"] = "$RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/shockwave.kage"
+config["animations"]["open_workspace"]["shader"] = ""
 config["animations"]["open_workspace"]["duration"] = "1200ms"
-config["animations"]["open_workspace"]["uniforms"] = {"Edge": "#7aa2f7"}
 ```
 
 To play one of Rune's own reveals instead, set `shader` to its name, such as

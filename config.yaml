@@ -13,7 +13,9 @@ animations:
     # Sonar: drops fall at the center of the screen and send ripples across
     # it, bending the text, until the workspace has loaded. It stops moving
     # once "duration" has passed, and Rune shows a load for 30s at most, so
-    # keep it at 30s for the ripples to last. Made to hand over to shockwave.
+    # keep it at 30s for the ripples to last. Made to hand over to shockwave,
+    # the reveal the Rune GUI plays by default: set the shader of
+    # open_workspace to "" to play it.
     #
     # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/sonar.kage
     # duration: 30s
@@ -35,16 +37,6 @@ animations:
     #   # The color of the faint halo round the star streaks, whose cores stay
     #   # white. Unset, a cold white.
     #   Edge: "#c8d8ff"
-
-    # Shockwave: a ring bursts from the center and leaves the workspace behind
-    # it.
-    #
-    # shader: $RUNE_DATADIR/lib/github.com/unstablebuild/rune-shaders-pack/shaders/shockwave.kage
-    # duration: 1200ms
-    # uniforms:
-    #   # The color of the glow on the wavefront. Unset, your theme's
-    #   # foreground.
-    #   Edge: "#7aa2f7"
 
     # Curl: the screen peels off like a page to show the workspace.
     #
